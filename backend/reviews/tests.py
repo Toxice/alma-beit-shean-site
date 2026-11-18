@@ -290,9 +290,18 @@ class AbuseLimitTests(TestCase):
     def test_failure_after_counter_expired_starts_fresh(self):
         url = reverse("reviews:manage_login")
         self.client.post(url, {"username": "owner", "password": "wrong"})
-        cache.delete(views.LOGIN_FAILURES_KEY)  # expired or evicted
+        cache.delete(views.LOGIN_FAILURES_KEY + ":")  # expired or evicted; no CF header = the shared key
         self.assertEqual(self.client.post(url, {"username": "owner", "password": "wrong"}).status_code, 200)
-        self.assertEqual(cache.get(views.LOGIN_FAILURES_KEY), 1)
+        self.assertEqual(cache.get(views.LOGIN_FAILURES_KEY + ":"), 1)
+
+    def test_lock_is_per_client_ip(self):
+        get_user_model().objects.create_user("owner2", password="a-correct-pass-123", is_staff=True)
+        url = reverse("reviews:manage_login")
+        for _ in range(views.LOGIN_FAILURES_LIMIT):
+            self.client.post(url, {"username": "owner2", "password": "wrong"}, HTTP_CF_CONNECTING_IP="1.1.1.1")
+        good = {"username": "owner2", "password": "a-correct-pass-123"}
+        self.assertEqual(self.client.post(url, good, HTTP_CF_CONNECTING_IP="1.1.1.1").status_code, 429)
+        self.assertEqual(self.client.post(url, good, HTTP_CF_CONNECTING_IP="2.2.2.2").status_code, 302)
 
     def test_successful_login_not_counted(self):
         url = reverse("reviews:manage_login")

@@ -13,7 +13,9 @@ from django.views.decorators.http import require_GET, require_POST
 from reviews.forms import ReviewForm
 from reviews.models import Review
 
-# Abuse limits. Global on purpose: client IPs behind Railway/Cloudflare are spoofable, a global count is not.
+# Abuse limits. The review cap is global on purpose. The login lock is per client IP: origin_auth
+# guarantees the request came through Cloudflare, so CF-Connecting-IP can be trusted (a global lock
+# would let any stranger lock the owner out).
 REVIEWS_PER_HOUR = 20
 LOGIN_FAILURES_LIMIT = 20
 LOGIN_LOCK_SECONDS = 15 * 60
@@ -76,17 +78,23 @@ staff_required = user_passes_test(_is_staff)
 _login = auth_views.LoginView.as_view(template_name="reviews/manage_login.html", redirect_authenticated_user=True)
 
 
+def login_failures_key(request):
+    # No header (local runs, tests) = one shared key, the old global behaviour.
+    return f"{LOGIN_FAILURES_KEY}:{request.META.get('HTTP_CF_CONNECTING_IP', '')}"
+
+
 def manage_login(request):
-    # ponytail: counter lives in the local-memory cache, so each gunicorn worker counts alone
-    # (2 workers = 40 tries per 15 min). Move CACHES to Redis if more workers are added.
-    if request.method == "POST" and cache.get(LOGIN_FAILURES_KEY, 0) >= LOGIN_FAILURES_LIMIT:
+    # shortcut: counter lives in the local-memory cache, so each gunicorn worker counts alone
+    # (2 workers = 40 tries per IP per 15 min). Move CACHES to Redis if more workers are added.
+    key = login_failures_key(request)
+    if request.method == "POST" and cache.get(key, 0) >= LOGIN_FAILURES_LIMIT:
         return render(request, "reviews/busy.html", status=429)
     response = _login(request)
     if request.method == "POST" and response.status_code == 200:  # form re-rendered = wrong password
         try:
-            cache.incr(LOGIN_FAILURES_KEY)
+            cache.incr(key)
         except ValueError:  # first failure, or the lock window expired
-            cache.set(LOGIN_FAILURES_KEY, 1, LOGIN_LOCK_SECONDS)
+            cache.set(key, 1, LOGIN_LOCK_SECONDS)
     return response
 
 

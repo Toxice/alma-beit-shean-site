@@ -377,7 +377,9 @@ def sample_items():
     return json.loads(FIXTURE.read_text(encoding="utf-8"))
 
 
-@mock.patch.dict(os.environ, {"APIFY_TOKEN": "test-token"})
+@mock.patch.dict(
+    os.environ, {"APIFY_TOKEN": "test-token", "AIRBNB_LISTING_URL": "https://www.airbnb.com/rooms/1771157482793114563"}
+)
 class ImportAirbnbReviewsTests(TestCase):
     def run_import(self, payload):
         fake, urlopen = apify_returns(payload)
@@ -486,6 +488,46 @@ class ImportAirbnbReviewsTests(TestCase):
         self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
         self.assertNotIn("test-token", request.full_url)
         self.assertIn("1771157482793114563", request.data.decode())
+
+    def sent_listing_urls(self, urlopen):
+        return [json.loads(c.args[0].data)["startUrls"][0]["url"] for c in urlopen.call_args_list]
+
+    @mock.patch.dict(os.environ, {"AIRBNB_LISTING_URL": ""})
+    def test_scrapes_both_listings_by_default(self):
+        _, urlopen = self.run_import([])
+        self.assertEqual(len(urlopen.call_args_list), 2)
+        urls = " ".join(self.sent_listing_urls(urlopen))
+        self.assertIn("1771157482793114563", urls)
+        self.assertIn("1799308351489748449", urls)
+
+    @mock.patch.dict(os.environ, {"AIRBNB_LISTING_URL": "https://a/1, https://a/2 ,"})
+    def test_env_var_lists_comma_separated_listings(self):
+        _, urlopen = self.run_import([])
+        self.assertEqual(self.sent_listing_urls(urlopen), ["https://a/1", "https://a/2"])
+
+    @mock.patch.dict(os.environ, {"AIRBNB_LISTING_URL": ""})
+    def test_reviews_of_both_listings_are_imported(self):
+        first, second = sample_items()[:2]
+        fake = mock.patch(IMPORT_URLOPEN)
+        urlopen = fake.start()
+        self.addCleanup(fake.stop)
+        urlopen.return_value.__enter__.return_value.read.side_effect = [json.dumps([first]).encode(), json.dumps([second]).encode()]
+        out = StringIO()
+        call_command("import_airbnb_reviews", stdout=out, stderr=StringIO())
+        self.assertEqual(Review.objects.count(), 2)
+        self.assertIn("fetched 2, created 2", out.getvalue())
+
+    @mock.patch.dict(os.environ, {"AIRBNB_LISTING_URL": ""})
+    def test_one_listing_failing_saves_nothing(self):
+        fake = mock.patch(IMPORT_URLOPEN)
+        urlopen = fake.start()
+        self.addCleanup(fake.stop)
+        ok = mock.MagicMock()
+        ok.__enter__.return_value.read.return_value = json.dumps(sample_items()[:1]).encode()
+        urlopen.side_effect = [ok, URLError("boom")]
+        with self.assertRaises(CommandError):
+            call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
+        self.assertFalse(Review.objects.exists())
 
     def test_asks_only_for_10_newest_reviews(self):
         # Apify bills per review returned; the cap keeps the daily cost flat as the listing grows.

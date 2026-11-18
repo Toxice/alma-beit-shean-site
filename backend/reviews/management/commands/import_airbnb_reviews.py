@@ -11,7 +11,11 @@ from django.db import transaction
 from reviews.models import Review
 
 ACTOR = "tri_angle~airbnb-reviews-scraper"
-DEFAULT_LISTING_URL = "https://www.airbnb.com/rooms/1771157482793114563"
+# Both Alma listings; AIRBNB_LISTING_URL overrides this with comma-separated URLs.
+DEFAULT_LISTING_URLS = (
+    "https://www.airbnb.com/rooms/1771157482793114563",
+    "https://www.airbnb.com/rooms/1799308351489748449",
+)
 TIMEOUT_SECONDS = 300  # Apify's cap for run-sync endpoints
 MAX_TEXT = 1000
 MAX_NAME = 100
@@ -72,15 +76,16 @@ def to_fields(item):
 
 
 class Command(BaseCommand):
-    help = "Import new Airbnb reviews of the Alma listing through Apify."
+    help = "Import new Airbnb reviews of the Alma listings through Apify."
 
     def handle(self, *args, **options):
         token = os.environ.get("APIFY_TOKEN")
         if not token:
             raise CommandError("APIFY_TOKEN is not set")
-        listing_url = os.environ.get("AIRBNB_LISTING_URL") or DEFAULT_LISTING_URL
+        listing_urls = [u.strip() for u in os.environ.get("AIRBNB_LISTING_URL", "").split(",") if u.strip()]
 
-        items = fetch_reviews(token, listing_url)
+        # Fetch every listing before saving, so one failed fetch changes nothing and the next run retries all.
+        items = [item for url in listing_urls or DEFAULT_LISTING_URLS for item in fetch_reviews(token, url)]
         known = set(Review.objects.exclude(external_id=None).values_list("external_id", flat=True))
         created = skipped = 0
         with transaction.atomic():

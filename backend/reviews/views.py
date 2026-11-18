@@ -1,3 +1,4 @@
+import ipaddress
 from datetime import timedelta
 
 from django.conf import settings
@@ -79,8 +80,15 @@ _login = auth_views.LoginView.as_view(template_name="reviews/manage_login.html",
 
 
 def login_failures_key(request):
-    # No header (local runs, tests) = one shared key, the old global behaviour.
-    return f"{LOGIN_FAILURES_KEY}:{request.META.get('HTTP_CF_CONNECTING_IP', '')}"
+    # No header or an unparseable one (local runs, tests) = one shared key, the old global behaviour.
+    # IPv6 clients get a whole /64 each, so count the prefix, not the address.
+    try:
+        ip = ipaddress.ip_address(request.META.get("HTTP_CF_CONNECTING_IP", ""))
+    except ValueError:
+        return f"{LOGIN_FAILURES_KEY}:"
+    if ip.version == 6:
+        ip = ipaddress.ip_network(f"{ip}/64", strict=False)
+    return f"{LOGIN_FAILURES_KEY}:{ip}"
 
 
 def manage_login(request):

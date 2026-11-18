@@ -294,6 +294,16 @@ class AbuseLimitTests(TestCase):
         self.assertEqual(self.client.post(url, {"username": "owner", "password": "wrong"}).status_code, 200)
         self.assertEqual(cache.get(views.LOGIN_FAILURES_KEY + ":"), 1)
 
+    def test_ipv6_addresses_of_one_64_prefix_share_a_lock(self):
+        # An attacker owns a whole /64; a counter per full address would give every guess a fresh counter.
+        get_user_model().objects.create_user("owner3", password="a-correct-pass-123", is_staff=True)
+        url = reverse("reviews:manage_login")
+        for i in range(views.LOGIN_FAILURES_LIMIT):
+            self.client.post(url, {"username": "owner3", "password": "wrong"}, HTTP_CF_CONNECTING_IP=f"2001:db8:1:2::{i + 1:x}")
+        good = {"username": "owner3", "password": "a-correct-pass-123"}
+        self.assertEqual(self.client.post(url, good, HTTP_CF_CONNECTING_IP="2001:db8:1:2:ffff::9").status_code, 429)
+        self.assertEqual(self.client.post(url, good, HTTP_CF_CONNECTING_IP="2001:db8:1:3::1").status_code, 302)
+
     def test_lock_is_per_client_ip(self):
         get_user_model().objects.create_user("owner2", password="a-correct-pass-123", is_staff=True)
         url = reverse("reviews:manage_login")

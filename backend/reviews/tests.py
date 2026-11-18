@@ -8,7 +8,9 @@ from pathlib import Path
 from unittest import mock
 from urllib.error import URLError
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.core.exceptions import ValidationError
@@ -358,6 +360,19 @@ class ProdSettingsTests(TestCase):
         self.assertIn("healthcheck.railway.app", hosts)
         self.assertGreater(hsts, 0)
         self.assertLessEqual(body_cap, 64 * 1024)
+
+
+class SettingsHardeningTests(TestCase):
+    def test_errors_are_logged_to_console(self):
+        # Without this, a production 500 prints nothing to the Railway logs.
+        self.assertIn("console", settings.LOGGING["root"]["handlers"])
+
+    def test_short_password_rejected(self):
+        with self.assertRaises(ValidationError):
+            validate_password("123456")
+
+    def test_long_password_accepted(self):
+        validate_password("a-long-enough-pass")
 
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "apify_sample.json"

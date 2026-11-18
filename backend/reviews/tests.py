@@ -365,6 +365,38 @@ class ProdSettingsTests(TestCase):
         self.assertLessEqual(body_cap, 64 * 1024)
 
 
+class WebBootTests(TestCase):
+    """The web service must refuse to start without its production variables; the cron service must not need them."""
+
+    REQUIRED = ("ORIGIN_AUTH_SECRET", "SITE_ORIGIN", "MEDIA_ROOT")
+
+    def run_in_prod(self, code, **extra):
+        env = {k: v for k, v in os.environ.items() if k not in self.REQUIRED}
+        env.update(
+            RAILWAY_ENVIRONMENT_NAME="production", SECRET_KEY="test-secret",
+            ALLOWED_HOSTS="api.alma-hosting.co.il", DJANGO_SETTINGS_MODULE="config.settings", **extra,
+        )
+        return subprocess.run(
+            [sys.executable, "-c", code], env=env, cwd=Path(__file__).resolve().parent.parent,
+            capture_output=True, text=True,
+        )
+
+    def test_web_boot_refuses_missing_prod_variables(self):
+        result = self.run_in_prod("import config.wsgi")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ORIGIN_AUTH_SECRET", result.stderr)
+
+    def test_web_boot_works_with_all_prod_variables(self):
+        result = self.run_in_prod(
+            "import config.wsgi", ORIGIN_AUTH_SECRET="s", SITE_ORIGIN="https://alma-hosting.co.il", MEDIA_ROOT="/tmp/media"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_cron_style_settings_load_without_them(self):
+        result = self.run_in_prod("import django; django.setup()")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class SettingsHardeningTests(TestCase):
     def test_errors_are_logged_to_console(self):
         # Without this, a production 500 prints nothing to the Railway logs.

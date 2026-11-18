@@ -326,6 +326,9 @@ class OriginAuthTests(TestCase):
     def test_wrong_header_refused(self):
         self.assertEqual(self.client.get(reverse("reviews:api"), HTTP_X_ORIGIN_AUTH="nope").status_code, 403)
 
+    def test_non_ascii_header_refused_not_crashing(self):
+        self.assertEqual(self.client.get(reverse("reviews:api"), HTTP_X_ORIGIN_AUTH="é").status_code, 403)
+
     def test_right_header_allowed(self):
         response = self.client.get(reverse("reviews:api"), HTTP_X_ORIGIN_AUTH="s3cret-from-cloudflare")
         self.assertEqual(response.status_code, 200)

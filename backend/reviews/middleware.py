@@ -16,7 +16,8 @@ def origin_auth(get_response):
         if (
             secret
             and request.META.get("HTTP_HOST") != "healthcheck.railway.app"
-            and not hmac.compare_digest(request.META.get("HTTP_X_ORIGIN_AUTH", ""), secret)
+            # Bytes: compare_digest raises TypeError on non-ASCII str, which would be a 500 instead of 403.
+            and not hmac.compare_digest(request.META.get("HTTP_X_ORIGIN_AUTH", "").encode(), secret.encode())
         ):
             return HttpResponseForbidden()
         return get_response(request)

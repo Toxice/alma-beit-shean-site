@@ -84,8 +84,14 @@ class Command(BaseCommand):
             raise CommandError("APIFY_TOKEN is not set")
         listing_urls = [u.strip() for u in os.environ.get("AIRBNB_LISTING_URL", "").split(",") if u.strip()]
 
-        # Fetch every listing before saving, so one failed fetch changes nothing and the next run retries all.
-        items = [item for url in listing_urls or DEFAULT_LISTING_URLS for item in fetch_reviews(token, url)]
+        # One broken listing must not block the others: save what worked, then fail the run so it shows up.
+        # Saving skips known ids, so the next run safely retries the failed listing.
+        items, errors = [], []
+        for url in listing_urls or DEFAULT_LISTING_URLS:
+            try:
+                items += fetch_reviews(token, url)
+            except CommandError as exc:
+                errors.append(exc)
         known = set(Review.objects.exclude(external_id=None).values_list("external_id", flat=True))
         created = skipped = 0
         with transaction.atomic():
@@ -101,3 +107,5 @@ class Command(BaseCommand):
                     known.add(fields["external_id"])
                     created += 1
         self.stdout.write(f"fetched {len(items)}, created {created}, skipped {skipped}")
+        if errors:
+            raise CommandError(f"{len(errors)} listing(s) failed: {errors[0]}")

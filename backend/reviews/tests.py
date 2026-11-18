@@ -577,14 +577,23 @@ class ImportAirbnbReviewsTests(TestCase):
         self.assertIn("fetched 2, created 2", out.getvalue())
 
     @mock.patch.dict(os.environ, {"AIRBNB_LISTING_URL": ""})
-    def test_one_listing_failing_saves_nothing(self):
+    def test_one_listing_failing_saves_the_other_and_exits_nonzero(self):
         fake = mock.patch(IMPORT_URLOPEN)
         urlopen = fake.start()
         self.addCleanup(fake.stop)
         ok = mock.MagicMock()
         ok.__enter__.return_value.read.return_value = json.dumps(sample_items()[:1]).encode()
         urlopen.side_effect = [ok, URLError("boom")]
-        with self.assertRaises(CommandError):
+        with self.assertRaisesMessage(CommandError, "1 listing(s) failed"):
+            call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
+        self.assertEqual(Review.objects.count(), 1)
+
+    @mock.patch.dict(os.environ, {"AIRBNB_LISTING_URL": ""})
+    def test_all_listings_failing_saves_nothing(self):
+        fake = mock.patch(IMPORT_URLOPEN, side_effect=URLError("boom"))
+        fake.start()
+        self.addCleanup(fake.stop)
+        with self.assertRaisesMessage(CommandError, "2 listing(s) failed"):
             call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
         self.assertFalse(Review.objects.exists())
 

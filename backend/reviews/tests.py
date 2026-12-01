@@ -103,7 +103,7 @@ class ReviewsApiTests(TestCase):
 
     def test_payload_has_exact_keys_no_personal_data(self):
         review = self.client.get(reverse("reviews:api")).json()["reviews"][0]
-        self.assertEqual(set(review), {"name", "text", "stay_month", "stay_year", "source", "language"})
+        self.assertEqual(set(review), {"name", "text", "stay_month", "stay_year", "text_he", "source", "language"})
 
     def test_payload_includes_source(self):
         make_review(text="מאירבנבי עם מקור", is_approved=True, source=Review.Source.AIRBNB, external_id="42").save()
@@ -688,7 +688,7 @@ class ReviewsApiLangTests(TestCase):
 
     def test_each_review_has_exact_keys(self):
         for review in self.get()["reviews"]:
-            self.assertEqual(set(review), {"name", "stay_month", "stay_year", "text", "source", "language"})
+            self.assertEqual(set(review), {"name", "stay_month", "stay_year", "text", "text_he", "source", "language"})
 
     def test_response_includes_lang(self):
         self.assertEqual(self.get()["lang"], "he")
@@ -699,6 +699,15 @@ class ReviewsApiLangTests(TestCase):
         he, en = self.get("?lang=he")["reviews"][0], self.get("?lang=en")["reviews"][0]
         self.assertEqual(he["text"], en["text"])
         self.assertEqual((he["text"], he["language"]), ("Отличное место, всё чисто", "ru"))
+
+    def test_text_he_blank_when_missing(self):
+        self.assertEqual(self.get()["reviews"][0]["text_he"], "")
+
+    def test_text_he_returned_when_present_and_text_stays_original(self):
+        Review.objects.update(text_he="מקום מצוין, הכל נקי")
+        for query in ("", "?lang=en"):
+            review = self.get(query)["reviews"][0]
+            self.assertEqual((review["text"], review["text_he"]), ("Отличное место, всё чисто", "מקום מצוין, הכל נקי"))
 
 
 @mock.patch.dict(
@@ -867,3 +876,77 @@ class ImportTranslationTests(TestCase):
             with self.assertRaises(CommandError):
                 call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
         self.assertEqual(Review.objects.count(), 1)  # only the Hebrew one
+
+
+TRANSLATE_CMD = "reviews.management.commands.translate_reviews.translate_to_hebrew"
+
+
+class TranslateReviewsCommandTests(TestCase):
+    def run_command(self, translator, *args):
+        out = StringIO()
+        with mock.patch(TRANSLATE_CMD, translator):
+            try:
+                call_command("translate_reviews", *args, stdout=out, stderr=StringIO())
+            finally:
+                self.out = out.getvalue()
+
+    def foreign(self, ext="1", **extra):
+        review = make_review(text="Lovely apartment, spotless and quiet.", source=Review.Source.AIRBNB, external_id=ext, **extra)
+        review.save()
+        return review
+
+    def test_dry_run_changes_nothing_and_lists(self):
+        review = self.foreign()
+        translator = mock.Mock()
+        self.run_command(translator)
+        translator.assert_not_called()
+        review.refresh_from_db()
+        self.assertEqual(review.text_he, "")
+        self.assertIn("would translate 1", self.out)
+
+    def test_apply_fills_text_he_only(self):
+        review = self.foreign(is_approved=True)
+        self.run_command(mock.Mock(return_value="דירה מקסימה"), "--apply")
+        review.refresh_from_db()
+        self.assertEqual((review.text, review.text_he, review.is_approved), ("Lovely apartment, spotless and quiet.", "דירה מקסימה", True))
+        self.assertIn("translated 1", self.out)
+
+    def test_skips_hebrew_reviews_and_reviews_that_have_text_he(self):
+        make_review().save()  # Hebrew
+        edited = self.foreign(text_he="נוסח של הבעלים")
+        translator = mock.Mock(return_value="אחר")
+        self.run_command(translator, "--apply")
+        translator.assert_not_called()
+        edited.refresh_from_db()
+        self.assertEqual(edited.text_he, "נוסח של הבעלים")
+
+    def test_second_apply_changes_nothing(self):
+        self.foreign()
+        translator = mock.Mock(return_value="דירה מקסימה")
+        self.run_command(translator, "--apply")
+        self.run_command(translator, "--apply")
+        self.assertEqual(translator.call_count, 1)
+
+    def test_apply_clips_long_translation(self):
+        review = self.foreign()
+        self.run_command(mock.Mock(return_value="א" * 1500), "--apply")
+        review.refresh_from_db()
+        self.assertEqual(len(review.text_he), 1000)
+        self.assertTrue(review.text_he.endswith("…"))
+
+    def test_failure_continues_and_exits_nonzero(self):
+        from reviews.translate import TranslationError
+
+        first, second = self.foreign("1"), self.foreign("2")
+        calls = []
+
+        def translator(text):
+            calls.append(text)
+            if len(calls) == 1:
+                raise TranslationError("outage")
+            return "דירה מקסימה"
+
+        with self.assertRaises(CommandError):
+            self.run_command(translator, "--apply")
+        done = Review.objects.exclude(text_he="").count()
+        self.assertEqual((len(calls), done), (2, 1))

@@ -35,6 +35,7 @@ def reviews_api(request):
         {
             "name": r.author_name,
             "text": r.text,
+            "text_he": r.text_he,
             "stay_month": r.stay_month,
             "stay_year": r.stay_year,
             "source": r.source,

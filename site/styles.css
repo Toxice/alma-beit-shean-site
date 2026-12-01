@@ -25,18 +25,18 @@
 
   --font-heading:"Secular One","Segoe UI",sans-serif;
   --font-body:"Rubik","Segoe UI",sans-serif;
+  --dir:rtl; /* cards inside the always-ltr carousel track restore the page direction */
   --font-mono:"SF Mono","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 
 *{box-sizing:border-box;}
-html{scroll-behavior:smooth;direction:rtl;scroll-padding-top:env(safe-area-inset-top,0px);}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px);}
 body{
   margin:0;
   background:var(--canvas);
   color:var(--ink);
   font:1rem/1.6 var(--font-body);
   -webkit-font-smoothing:antialiased;
-  direction:rtl;
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
 /* ambient warm light, fixed so it never repaints with scroll */
@@ -204,7 +204,7 @@ main > section.wrap + section.wrap{border-top:1px solid var(--line);}
 
 /* ---------- attractions: same strip, card slides ---------- */
 .attraction{
-  direction:rtl;
+  direction:var(--dir);
   display:flex;flex-direction:column;
   background:var(--surface);
   border:1px solid var(--line);
@@ -342,7 +342,7 @@ html.a11y-invert img, html.a11y-invert video{filter:invert(1) hue-rotate(180deg)
 /* ---------- reviews ---------- */
 /* cards sit in the shared .carousel strip (track is ltr for the loop math) */
 .review-card{
-  direction:rtl;
+  direction:var(--dir);
   background:var(--surface);
   border:1px solid var(--line);
   border-radius:var(--radius);
@@ -393,3 +393,22 @@ html.a11y-invert img, html.a11y-invert video{filter:invert(1) hue-rotate(180deg)
   .reveal{opacity:1;transform:none;transition:none;}
   .btn:active,.wa-float:hover .wa-float-btn{transform:none;}
 }
+
+/* ---------- language switch + English page ---------- */
+html[dir="ltr"]{--dir:ltr;}
+/* overlays the top of the hero photo, so it adds no height to the page */
+.top{
+  position:absolute;top:0;inset-inline:0;z-index:5;
+  display:flex;justify-content:flex-end;
+  padding:env(safe-area-inset-top,0px) 12px 1.25rem;
+  background:linear-gradient(180deg,rgba(17,17,17,.55),rgba(17,17,17,0));
+}
+.lang-switch{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;min-width:44px;padding-inline:.75rem;
+  font-size:1rem;font-weight:500;color:#fff;text-decoration:none;
+  text-shadow:0 1px 3px rgba(0,0,0,.5);
+}
+.lang-switch:hover,.lang-switch:focus-visible{text-decoration:underline;text-underline-offset:4px;}
+.lang-switch:focus-visible{outline:2px solid #fff;outline-offset:-2px;}
+html[lang="en"] .hero h1{max-width:30ch;}

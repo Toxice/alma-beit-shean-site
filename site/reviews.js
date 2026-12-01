@@ -1,6 +1,8 @@
 (function () {
   var section = document.getElementById('reviews');
   if (!section) return;
+  // English page: reviews are Hebrew only, so keep the section hidden (same as an API failure).
+  if (document.documentElement.lang === 'en') { section.hidden = true; return; }
 
   var local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var API = local ? 'http://localhost:8000' : 'https://api.alma-hosting.co.il';
@@ -29,13 +31,20 @@
 
   function card(review) {
     var article = el('article', 'review-card');
+    // Hebrew spelling of a foreign name (Dana -> דנה) when the API has one; the original name otherwise.
+    var name = typeof review.name_he === 'string' && review.name_he.trim() !== '' ? review.name_he : review.name;
     article.append(
-      el('span', 'review-initials', initials(review.name)),
-      el('h3', 'review-name', review.name),
+      el('span', 'review-initials', initials(name)),
+      el('h3', 'review-name', name),
       el('p', 'review-meta', stayLabel(review.stay_month, review.stay_year))
     );
     if (review.source === 'airbnb') article.append(el('span', 'review-source', 'מ-Airbnb'));
-    article.append(el('p', 'review-text', review.text));
+    // Translated reviews (non-Hebrew Airbnb): show the Hebrew translation with a note; the original stays in the API.
+    var translated = typeof review.text_he === 'string' && review.text_he.trim() !== '';
+    if (translated) article.append(el('span', 'review-source review-translated', 'תורגם אוטומטית'));
+    var body = el('p', 'review-text', translated ? review.text_he : review.text);
+    if (translated) body.lang = 'he';
+    article.append(body);
     var more = el('button', 'review-more', 'קרא עוד');
     more.type = 'button';
     article.append(more); // shown only on phones, and only when the text is cut (see markLong)

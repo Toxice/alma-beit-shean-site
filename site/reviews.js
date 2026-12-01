@@ -37,7 +37,12 @@
       el('p', 'review-meta', stayLabel(review.stay_month, review.stay_year))
     );
     if (review.source === 'airbnb') article.append(el('span', 'review-source', 'מ-Airbnb'));
-    article.append(el('p', 'review-text', review.text));
+    // Translated reviews (non-Hebrew Airbnb): show the Hebrew translation with a note; the original stays in the API.
+    var translated = typeof review.text_he === 'string' && review.text_he.trim() !== '';
+    if (translated) article.append(el('span', 'review-source review-translated', 'תורגם אוטומטית'));
+    var body = el('p', 'review-text', translated ? review.text_he : review.text);
+    if (translated) body.lang = 'he';
+    article.append(body);
     var more = el('button', 'review-more', 'קרא עוד');
     more.type = 'button';
     article.append(more); // shown only on phones, and only when the text is cut (see markLong)

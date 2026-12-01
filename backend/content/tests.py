@@ -321,3 +321,26 @@ class ReviewFixTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "JPG או PNG")
         self.assertEqual(GalleryTab.objects.count(), 0)
+
+
+class EnglishFieldTests(TestCase):
+    def test_english_fields_default_blank(self):
+        tab = GalleryTab.objects.create(title="א")
+        photo = make_photo(tab=tab)
+        faq = FaqItem.objects.create(question="ש?", answer="ת")
+        self.assertEqual((tab.title_en, photo.alt_text_en, faq.question_en, faq.answer_en), ("", "", "", ""))
+
+    def test_faq_answer_en_over_1000_rejected(self):
+        faq = FaqItem(question="ש?", answer="ת", answer_en="a" * 1001)
+        with self.assertRaises(ValidationError):
+            faq.full_clean()
+
+    def test_pick_lang(self):
+        from django.test import RequestFactory
+
+        from content.lang import pick_lang
+
+        rf = RequestFactory()
+        self.assertEqual(pick_lang(rf.get("/", {"lang": "en"})), "en")
+        self.assertEqual(pick_lang(rf.get("/", {"lang": "fr"})), "he")
+        self.assertEqual(pick_lang(rf.get("/")), "he")

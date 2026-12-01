@@ -617,3 +617,56 @@ class ImportAirbnbReviewsTests(TestCase):
     def test_missing_token_raises_clear_error(self):
         with self.assertRaisesMessage(CommandError, "APIFY_TOKEN"):
             call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
+
+
+class ReviewLanguageFieldTests(TestCase):
+    def test_language_defaults_blank(self):
+        self.assertEqual(Review._meta.get_field("language").default, "")
+
+    def test_save_sets_language_when_blank(self):
+        for text, expected in [
+            ("היה מקסים ונקי, נחזור בשמחה", "he"),
+            ("Отличное место, всё чисто", "ru"),
+            ("Great stay, very clean place", "en"),
+        ]:
+            with self.subTest(expected=expected):
+                review = make_review(text=text)
+                review.save()
+                self.assertEqual(review.language, expected)
+
+    def test_save_keeps_language_when_set(self):
+        review = make_review(text="Great stay, very clean place", language="other")
+        review.save()
+        self.assertEqual(Review.objects.get(pk=review.pk).language, "other")
+
+
+class DetectLanguageTests(TestCase):
+    def test_detect(self):
+        from reviews.language import detect_language
+
+        for text, expected in [
+            ("היה מקסים ונקי", "he"),
+            ("Great stay, very clean", "en"),
+            ("Отличное место", "ru"),
+            ("1234 !!!", ""),
+            ("המלון Hilton היה נקי", "he"),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(detect_language(text), expected)
+
+
+class MigrationBackfillTests(TestCase):
+    def test_backfill_fills_language_for_existing_rows(self):
+        import importlib
+
+        from django.apps import apps
+
+        he = make_review(text="היה מקסים ונקי, נחזור בשמחה")
+        ru = make_review(text="Отличное место, всё чисто")
+        for review in (he, ru):
+            review.save()
+        Review.objects.update(language="")
+        backfill = importlib.import_module("reviews.migrations.0004_review_language").backfill_language
+        backfill(apps, None)
+        self.assertEqual(Review.objects.get(pk=he.pk).language, "he")
+        self.assertEqual(Review.objects.get(pk=ru.pk).language, "ru")

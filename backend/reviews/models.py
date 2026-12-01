@@ -9,6 +9,8 @@ from django.core.validators import (
 )
 from django.db import models
 
+from reviews.language import detect_language
+
 FIRST_YEAR = 2020
 HEBREW_MONTHS = [
     "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
@@ -40,6 +42,9 @@ class Review(models.Model):
     # Airbnb review ID. NULL for site reviews; the unique index ignores NULLs.
     external_id = models.CharField("מזהה חיצוני", max_length=64, null=True, blank=True, unique=True)
 
+    # he / en / ru / other; empty = unknown. Filled by save() when blank; the owner can correct it.
+    language = models.CharField("שפת ההמלצה", max_length=8, blank=True, default="")
+
     class Meta:
         ordering = ["-stay_year", "-stay_month", "-created_at"]
         verbose_name = "המלצה"
@@ -50,6 +55,13 @@ class Review(models.Model):
         if self.stay_year and self.stay_month:
             if (self.stay_year, self.stay_month) > (today.year, today.month):
                 raise ValidationError("תאריך השהות לא יכול להיות בעתיד.")
+
+    def save(self, *args, **kwargs):
+        if not self.language:
+            self.language = detect_language(self.text)
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "language"}
+        super().save(*args, **kwargs)
 
     @property
     def stay_label(self):

@@ -10,6 +10,7 @@ from content.images import to_web_jpeg, validate_upload
 
 class GalleryTab(models.Model):
     title = models.CharField("כותרת הלשונית", max_length=60)
+    title_en = models.CharField("כותרת באנגלית", max_length=60, blank=True, default="")
     order = models.PositiveIntegerField("סדר", default=0, db_index=True)
 
     class Meta:
@@ -25,6 +26,7 @@ class GalleryPhoto(models.Model):
     tab = models.ForeignKey(GalleryTab, on_delete=models.CASCADE, related_name="photos", verbose_name="לשונית")
     image = models.ImageField("תמונה", upload_to="gallery/", validators=[validate_upload])
     alt_text = models.CharField("תיאור התמונה (לנגישות)", max_length=150)
+    alt_text_en = models.CharField("תיאור התמונה באנגלית", max_length=150, blank=True, default="")
     width = models.PositiveIntegerField(default=0, editable=False)
     height = models.PositiveIntegerField(default=0, editable=False)
     order = models.PositiveIntegerField("סדר", default=0, db_index=True)
@@ -63,6 +65,10 @@ def delete_photo_file(sender, instance, **kwargs):
 class FaqItem(models.Model):
     question = models.CharField("שאלה", max_length=200)
     answer = models.TextField("תשובה", max_length=1000, validators=[MaxLengthValidator(1000)])
+    question_en = models.CharField("שאלה באנגלית", max_length=200, blank=True, default="")
+    answer_en = models.TextField(
+        "תשובה באנגלית", max_length=1000, blank=True, default="", validators=[MaxLengthValidator(1000)]
+    )
     order = models.PositiveIntegerField("סדר", default=0, db_index=True)
 
     class Meta:

@@ -103,7 +103,7 @@ class ReviewsApiTests(TestCase):
 
     def test_payload_has_exact_keys_no_personal_data(self):
         review = self.client.get(reverse("reviews:api")).json()["reviews"][0]
-        self.assertEqual(set(review), {"name", "text", "stay_month", "stay_year", "text_he", "source", "language"})
+        self.assertEqual(set(review), {"name", "name_he", "text", "stay_month", "stay_year", "text_he", "source", "language"})
 
     def test_payload_includes_source(self):
         make_review(text="מאירבנבי עם מקור", is_approved=True, source=Review.Source.AIRBNB, external_id="42").save()
@@ -456,6 +456,9 @@ class ImportAirbnbReviewsTests(TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
+        names = mock.patch("reviews.management.commands.import_airbnb_reviews.transliterate_name_to_hebrew", return_value="שם")
+        names.start()
+        self.addCleanup(names.stop)
 
     def run_import(self, payload):
         fake, urlopen = apify_returns(payload)
@@ -688,7 +691,7 @@ class ReviewsApiLangTests(TestCase):
 
     def test_each_review_has_exact_keys(self):
         for review in self.get()["reviews"]:
-            self.assertEqual(set(review), {"name", "stay_month", "stay_year", "text", "text_he", "source", "language"})
+            self.assertEqual(set(review), {"name", "name_he", "stay_month", "stay_year", "text", "text_he", "source", "language"})
 
     def test_response_includes_lang(self):
         self.assertEqual(self.get()["lang"], "he")
@@ -723,6 +726,9 @@ class ImportKeepsOriginalTests(TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
+        names = mock.patch("reviews.management.commands.import_airbnb_reviews.transliterate_name_to_hebrew", return_value="שם")
+        names.start()
+        self.addCleanup(names.stop)
         call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
         review = Review.objects.get()
         self.assertEqual((review.text, review.language, review.is_approved), ("Отличное место, всё чисто", "ru", False))
@@ -812,6 +818,7 @@ class ManagePanelTranslationTests(TestCase):
 
 
 TRANSLATE = "reviews.management.commands.import_airbnb_reviews.translate_to_hebrew"
+NAME_TRANSLIT_STUB = "reviews.management.commands.import_airbnb_reviews.transliterate_name_to_hebrew"
 RUSSIAN = "Отличное место, всё чисто"
 
 
@@ -825,6 +832,9 @@ class ImportTranslationTests(TestCase):
         patcher = mock.patch(TRANSLATE, translator)
         patcher.start()
         self.addCleanup(patcher.stop)
+        names = mock.patch(NAME_TRANSLIT_STUB, mock.Mock(return_value="שם"))
+        names.start()
+        self.addCleanup(names.stop)
         out = StringIO()
         call_command("import_airbnb_reviews", stdout=out, stderr=StringIO())
         return out.getvalue()
@@ -899,7 +909,9 @@ TRANSLATE_CMD = "reviews.management.commands.translate_reviews.translate_to_hebr
 class TranslateReviewsCommandTests(TestCase):
     def run_command(self, translator, *args):
         out = StringIO()
-        with mock.patch(TRANSLATE_CMD, translator):
+        with mock.patch(TRANSLATE_CMD, translator), mock.patch(
+            "reviews.management.commands.translate_reviews.transliterate_name_to_hebrew", mock.Mock(return_value="שם")
+        ):
             try:
                 call_command("translate_reviews", *args, stdout=out, stderr=StringIO())
             finally:
@@ -965,3 +977,85 @@ class TranslateReviewsCommandTests(TestCase):
             self.run_command(translator, "--apply")
         done = Review.objects.exclude(text_he="").count()
         self.assertEqual((len(calls), done), (2, 1))
+
+
+NAME_TRANSLIT = "reviews.management.commands.import_airbnb_reviews.transliterate_name_to_hebrew"
+NAME_TRANSLIT_CMD = "reviews.management.commands.translate_reviews.transliterate_name_to_hebrew"
+
+
+@mock.patch.dict(
+    os.environ, {"APIFY_TOKEN": "test-token", "AIRBNB_LISTING_URL": "https://www.airbnb.com/rooms/1771157482793114563"}
+)
+class ImportNameTests(TestCase):
+    def run_import(self, payload, name_fn):
+        fake, _ = apify_returns(payload)
+        self.addCleanup(fake.stop)
+        for target, value in ((TRANSLATE, mock.Mock(return_value="תרגום")), (NAME_TRANSLIT, name_fn)):
+            patcher = mock.patch(target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
+
+    def test_foreign_name_gets_hebrew_form_and_original_stays(self):
+        self.run_import([dict(sample_items()[0], reviewer={"firstName": "Dana"})], mock.Mock(return_value="דנה"))
+        review = Review.objects.get()
+        self.assertEqual((review.author_name, review.author_name_he), ("Dana", "דנה"))
+
+    def test_hebrew_name_never_calls_transliterator(self):
+        name_fn = mock.Mock()
+        self.run_import([dict(sample_items()[1], reviewer={"firstName": "נועה"})], name_fn)
+        name_fn.assert_not_called()
+        self.assertEqual(Review.objects.get().author_name_he, "")
+
+    def test_name_failure_never_blocks_the_review(self):
+        from reviews.translate import TranslationError
+
+        self.run_import([dict(sample_items()[0], reviewer={"firstName": "Dana"})], mock.Mock(side_effect=TranslationError("outage")))
+        review = Review.objects.get()
+        self.assertEqual((review.author_name, review.author_name_he, review.text_he), ("Dana", "", "תרגום"))
+
+
+class TranslateReviewsNamesTests(TestCase):
+    def run_command(self, name_fn, *args):
+        out = StringIO()
+        with mock.patch(TRANSLATE_CMD, mock.Mock(return_value="תרגום")), mock.patch(NAME_TRANSLIT_CMD, name_fn):
+            call_command("translate_reviews", *args, stdout=out, stderr=StringIO())
+        return out.getvalue()
+
+    def test_apply_fills_missing_hebrew_name_even_when_text_is_already_translated(self):
+        review = make_review(author_name="Dana", text="Lovely apartment, spotless and quiet.", text_he="דירה", source=Review.Source.AIRBNB, external_id="9")
+        review.save()
+        self.run_command(mock.Mock(return_value="דנה"), "--apply")
+        review.refresh_from_db()
+        self.assertEqual((review.author_name, review.author_name_he), ("Dana", "דנה"))
+
+    def test_apply_never_overwrites_owner_edited_hebrew_name(self):
+        review = make_review(author_name="Dana", author_name_he="דאנה", text="Lovely apartment, spotless and quiet.", text_he="דירה")
+        review.save()
+        name_fn = mock.Mock(return_value="דנה")
+        self.run_command(name_fn, "--apply")
+        name_fn.assert_not_called()
+        review.refresh_from_db()
+        self.assertEqual(review.author_name_he, "דאנה")
+
+    def test_dry_run_changes_nothing(self):
+        review = make_review(author_name="Dana", text="דירה מקסימה, נקייה ושקטה מאוד.")
+        review.save()
+        name_fn = mock.Mock()
+        out = self.run_command(name_fn)
+        name_fn.assert_not_called()
+        review.refresh_from_db()
+        self.assertEqual(review.author_name_he, "")
+        self.assertIn("would translate 0, names 1", out)
+
+
+class ReviewAuthorNameHeTests(TestCase):
+    def test_defaults_blank_and_db_default(self):
+        review = make_review()
+        review.save()
+        self.assertEqual(review.author_name_he, "")
+        self.assertEqual(Review._meta.get_field("author_name_he").db_default, "")
+
+    def test_api_has_name_he(self):
+        make_review(author_name="Dana", author_name_he="דנה", is_approved=True).save()
+        self.assertEqual(self.client.get(reverse("reviews:api")).json()["reviews"][0]["name_he"], "דנה")

@@ -13,8 +13,10 @@ from reviews.translate import (
     TranslationError,
     UntranslatableError,
     clip_text,
+    needs_name_translation,
     needs_translation,
     translate_to_hebrew,
+    transliterate_name_to_hebrew,
 )
 
 ACTOR = "tri_angle~airbnb-reviews-scraper"
@@ -110,6 +112,12 @@ class Command(BaseCommand):
                 elif fields["external_id"] in known:
                     skipped += 1
                 else:
+                    if needs_name_translation(fields["author_name"]):
+                        try:
+                            fields["author_name_he"] = transliterate_name_to_hebrew(fields["author_name"])
+                        except TranslationError as exc:
+                            # A missing Hebrew name never blocks the review; translate_reviews fills it later.
+                            self.stderr.write(f"no Hebrew name for review {fields['external_id']}: {exc}")
                     if needs_translation(fields["text"]):
                         try:
                             fields["text_he"] = clip_text(translate_to_hebrew(fields["text"]), MAX_TEXT)

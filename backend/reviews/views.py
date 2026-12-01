@@ -34,6 +34,7 @@ def reviews_api(request):
     reviews = [
         {
             "name": r.author_name,
+            "name_he": r.author_name_he,
             "text": r.text,
             "text_he": r.text_he,
             "stay_month": r.stay_month,

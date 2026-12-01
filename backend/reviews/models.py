@@ -45,6 +45,8 @@ class Review(models.Model):
     # he / en / ru / other; empty = unknown. Filled by save() when blank; the owner can correct it.
     language = models.CharField("שפת ההמלצה", max_length=8, blank=True, default="", db_default="")
 
+    # Hebrew spelling of a non-Hebrew name (Dana -> דנה); `author_name` stays the original.
+    author_name_he = models.CharField("שם בעברית", max_length=100, blank=True, default="", db_default="")
     # Hebrew translation of a non-Hebrew review, filled by the import or translate_reviews; `text` stays the original.
     text_he = models.TextField(
         "תרגום לעברית", max_length=1000, blank=True, default="", db_default="", validators=[MaxLengthValidator(1000)]

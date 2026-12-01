@@ -450,6 +450,13 @@ def sample_items():
     os.environ, {"APIFY_TOKEN": "test-token", "AIRBNB_LISTING_URL": "https://www.airbnb.com/rooms/1771157482793114563"}
 )
 class ImportAirbnbReviewsTests(TestCase):
+    def setUp(self):
+        patcher = mock.patch(
+            "reviews.management.commands.import_airbnb_reviews.translate_to_hebrew", return_value="תרגום לעברית"
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def run_import(self, payload):
         fake, urlopen = apify_returns(payload)
         self.addCleanup(fake.stop)
@@ -702,10 +709,15 @@ class ImportKeepsOriginalTests(TestCase):
         item = dict(sample_items()[0], text="Отличное место, всё чисто")
         fake, urlopen = apify_returns([item])
         self.addCleanup(fake.stop)
+        patcher = mock.patch(
+            "reviews.management.commands.import_airbnb_reviews.translate_to_hebrew", return_value="תרגום"
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
         call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
         review = Review.objects.get()
         self.assertEqual((review.text, review.language, review.is_approved), ("Отличное место, всё чисто", "ru", False))
-        self.assertEqual(urlopen.call_count, 1)  # only the Airbnb fetch, no translation call
+        self.assertEqual(urlopen.call_count, 1)  # only the Airbnb fetch; translation is mocked
         self.assertIn("api.apify.com", urlopen.call_args.args[0].full_url)
 
 
@@ -773,3 +785,85 @@ class ManagePanelTranslationTests(TestCase):
         make_review().save()
         html = self.client.get(reverse("reviews:manage")).content.decode()
         self.assertNotIn("תרגום לעברית:", html)
+
+
+TRANSLATE = "reviews.management.commands.import_airbnb_reviews.translate_to_hebrew"
+RUSSIAN = "Отличное место, всё чисто"
+
+
+@mock.patch.dict(
+    os.environ, {"APIFY_TOKEN": "test-token", "AIRBNB_LISTING_URL": "https://www.airbnb.com/rooms/1771157482793114563"}
+)
+class ImportTranslationTests(TestCase):
+    def run_import(self, payload, translator):
+        fake, _ = apify_returns(payload)
+        self.addCleanup(fake.stop)
+        patcher = mock.patch(TRANSLATE, translator)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        out = StringIO()
+        call_command("import_airbnb_reviews", stdout=out, stderr=StringIO())
+        return out.getvalue()
+
+    def russian_item(self, **extra):
+        return dict(sample_items()[0], text=RUSSIAN, **extra)
+
+    def test_foreign_review_saved_with_original_and_translation(self):
+        out = self.run_import([self.russian_item()], mock.Mock(return_value="תרגום"))
+        review = Review.objects.get()
+        self.assertEqual((review.text, review.text_he, review.is_approved), (RUSSIAN, "תרגום", False))
+        self.assertIn("translated 1, held 0", out)
+
+    def test_hebrew_review_never_calls_translator(self):
+        translator = mock.Mock()
+        self.run_import([dict(sample_items()[1])], translator)
+        translator.assert_not_called()
+        self.assertEqual(Review.objects.get().text_he, "")
+
+    def test_translation_longer_than_1000_is_clipped(self):
+        self.run_import([self.russian_item()], mock.Mock(return_value="א" * 1500))
+        text_he = Review.objects.get().text_he
+        self.assertEqual(len(text_he), 1000)
+        self.assertTrue(text_he.endswith("…"))
+
+    def test_untranslatable_saves_without_text_he_and_run_succeeds(self):
+        from reviews.translate import UntranslatableError
+
+        out = self.run_import([self.russian_item()], mock.Mock(side_effect=UntranslatableError("refused")))
+        review = Review.objects.get()
+        self.assertEqual((review.text, review.text_he, review.is_approved), (RUSSIAN, "", False))
+        self.assertIn("held 1", out)
+
+    def failing_for_russian(self):
+        from reviews.translate import TranslationError
+
+        def translator(text):
+            if text == RUSSIAN:
+                raise TranslationError("outage")
+            return "תרגום"
+
+        return translator
+
+    def test_translation_error_does_not_save_that_review_and_run_fails(self):
+        items = [self.russian_item(), sample_items()[1]]
+        with self.assertRaises(CommandError):
+            self.run_import(items, self.failing_for_russian())
+        self.assertEqual(list(Review.objects.values_list("external_id", flat=True)), [str(sample_items()[1]["id"])])
+
+    def test_next_run_retries_and_creates_once(self):
+        item = self.russian_item()
+        with self.assertRaises(CommandError):
+            self.run_import([item], self.failing_for_russian())
+        self.run_import([item], mock.Mock(return_value="תרגום"))
+        review = Review.objects.get(external_id=str(item["id"]))
+        self.assertEqual(Review.objects.count(), 1)
+        self.assertEqual(review.text_he, "תרגום")
+
+    def test_missing_key_behaves_like_translation_error(self):
+        fake, _ = apify_returns([self.russian_item(), sample_items()[1]])
+        self.addCleanup(fake.stop)
+        env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            with self.assertRaises(CommandError):
+                call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
+        self.assertEqual(Review.objects.count(), 1)  # only the Hebrew one

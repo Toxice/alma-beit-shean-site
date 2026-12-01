@@ -9,6 +9,13 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from reviews.models import Review
+from reviews.translate import (
+    TranslationError,
+    UntranslatableError,
+    clip_text,
+    needs_translation,
+    translate_to_hebrew,
+)
 
 ACTOR = "tri_angle~airbnb-reviews-scraper"
 # Both Alma listings; AIRBNB_LISTING_URL overrides this with comma-separated URLs.
@@ -58,8 +65,7 @@ def to_fields(item):
         created = datetime.fromisoformat(item["createdAt"])
     except (KeyError, TypeError, ValueError):
         return None
-    if len(text) > MAX_TEXT:
-        text = text[: MAX_TEXT - 1] + "…"
+    text = clip_text(text, MAX_TEXT)
     reviewer = item.get("reviewer") if isinstance(item.get("reviewer"), dict) else {}
     name = reviewer.get("firstName")
     name = (name.strip() if isinstance(name, str) else "") or FALLBACK_NAME
@@ -93,7 +99,8 @@ class Command(BaseCommand):
             except CommandError as exc:
                 errors.append(exc)
         known = set(Review.objects.exclude(external_id=None).values_list("external_id", flat=True))
-        created = skipped = 0
+        created = skipped = translated = held = failed = 0
+        # shortcut: translating inside the transaction, fine for 10 reviews a day, move it out if MAX_REVIEWS grows
         with transaction.atomic():
             for index, item in enumerate(items):
                 fields = to_fields(item)
@@ -103,9 +110,26 @@ class Command(BaseCommand):
                 elif fields["external_id"] in known:
                     skipped += 1
                 else:
+                    if needs_translation(fields["text"]):
+                        try:
+                            fields["text_he"] = clip_text(translate_to_hebrew(fields["text"]), MAX_TEXT)
+                            translated += 1
+                        except UntranslatableError as exc:
+                            # Retrying cannot help: keep the original, hidden like every import, for the owner.
+                            self.stderr.write(f"no translation for review {fields['external_id']}: {exc}")
+                            held += 1
+                        except TranslationError as exc:
+                            # Not saved, so the next daily run sees it as new and retries.
+                            self.stderr.write(f"could not translate review {fields['external_id']}: {exc}")
+                            failed += 1
+                            continue
                     Review.objects.create(**fields)
                     known.add(fields["external_id"])
                     created += 1
-        self.stdout.write(f"fetched {len(items)}, created {created}, skipped {skipped}")
+        self.stdout.write(
+            f"fetched {len(items)}, created {created}, skipped {skipped}, translated {translated}, held {held}"
+        )
         if errors:
             raise CommandError(f"{len(errors)} listing(s) failed: {errors[0]}")
+        if failed:
+            raise CommandError(f"{failed} review(s) not saved, translation failed; the next run retries")

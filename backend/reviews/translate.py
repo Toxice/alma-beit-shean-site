@@ -43,7 +43,7 @@ def translate_to_hebrew(text: str) -> str:
             system=SYSTEM_PROMPT,
             messages=[{"role": "user", "content": text}],
         )
-    except anthropic.AnthropicError as exc:
+    except (anthropic.AnthropicError, TypeError) as exc:  # the SDK raises TypeError when no API key is set
         raise TranslationError(f"Claude request failed: {exc}") from exc
     if response.stop_reason in ("refusal", "max_tokens"):
         raise UntranslatableError(f"Claude stopped with {response.stop_reason}")

@@ -104,6 +104,12 @@ class TranslateToHebrewTests(SimpleTestCase):
         with self.assertRaises(TranslationError):
             translate_to_hebrew("Hello")
 
+    def test_sdk_type_error_for_missing_auth_raises_translation_error(self):
+        # The real SDK raises TypeError (not AnthropicError) when no API key is set.
+        self.create.side_effect = TypeError("Could not resolve authentication method")
+        with self.assertRaises(TranslationError):
+            translate_to_hebrew("Hello")
+
 
 class ClipTextTests(SimpleTestCase):
     def test_short_text_unchanged(self):

@@ -39,6 +39,7 @@
         <h3>{{ r.author_name }}</h3>
         <p class="meta">{% if r.source == "airbnb" %}<strong>Airbnb</strong> · {% endif %}התארחו ב{{ r.stay_label }} · נשלח {{ r.created_at|date:"d.m.Y H:i" }}</p>
         <p class="text">{{ r.text }}</p>
+        {% if r.text_he %}<p class="meta"><strong>תרגום לעברית:</strong></p><p class="text">{{ r.text_he }}</p>{% endif %}
         <form class="tools" method="post" action="{% url 'reviews:manage_action' r.pk %}">{% csrf_token %}
           {% if r.is_approved %}
             <button class="btn" name="action" value="hide">הסתרה מהאתר</button>

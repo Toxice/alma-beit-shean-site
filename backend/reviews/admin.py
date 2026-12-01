@@ -5,7 +5,7 @@ from reviews.models import Review
 
 @admin.register(Review)
 class ReviewAdmin(admin.ModelAdmin):
-    list_display = ("author_name", "short_text", "source", "language", "stay_month", "stay_year", "created_at", "is_approved")
+    list_display = ("author_name", "short_text", "translated", "source", "language", "stay_month", "stay_year", "created_at", "is_approved")
     list_editable = ("is_approved",)
     list_filter = ("is_approved", "source", "language")
     search_fields = ("author_name", "text")
@@ -16,6 +16,10 @@ class ReviewAdmin(admin.ModelAdmin):
         if obj is not None and obj.source == Review.Source.AIRBNB:
             return False
         return super().has_delete_permission(request, obj)
+
+    @admin.display(boolean=True, description="תורגם")
+    def translated(self, obj):
+        return bool(obj.text_he)
 
     @admin.display(description="המלצה")
     def short_text(self, obj):

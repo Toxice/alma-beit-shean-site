@@ -45,6 +45,11 @@ class Review(models.Model):
     # he / en / ru / other; empty = unknown. Filled by save() when blank; the owner can correct it.
     language = models.CharField("שפת ההמלצה", max_length=8, blank=True, default="")
 
+    # Hebrew translation of a non-Hebrew review, filled by the import or translate_reviews; `text` stays the original.
+    text_he = models.TextField(
+        "תרגום לעברית", max_length=1000, blank=True, default="", validators=[MaxLengthValidator(1000)]
+    )
+
     class Meta:
         ordering = ["-stay_year", "-stay_month", "-created_at"]
         verbose_name = "המלצה"

@@ -719,3 +719,57 @@ class ReviewAdminLanguageTests(TestCase):
         self.assertNotIn("language", self.admin.readonly_fields)
         self.assertIn("language", self.admin.list_display)
         self.assertIn("language", self.admin.list_filter)
+
+
+class ReviewTextHeTests(TestCase):
+    def test_text_he_defaults_blank(self):
+        review = make_review()
+        review.save()
+        self.assertEqual(review.text_he, "")
+
+    def test_text_he_over_1000_rejected(self):
+        with self.assertRaises(ValidationError):
+            make_review(text_he="א" * 1001).full_clean()
+
+    def test_save_does_not_touch_text(self):
+        review = make_review(text="Lovely apartment, very clean.", text_he="דירה מקסימה")
+        review.save()
+        review.refresh_from_db()
+        self.assertEqual(review.text, "Lovely apartment, very clean.")
+
+
+class ReviewAdminTranslationTests(TestCase):
+    def setUp(self):
+        from django.contrib.admin.sites import site
+
+        self.admin = site._registry[Review]
+        self.root = get_user_model().objects.create_superuser("root2", password="pw-root2-Xk39")
+
+    def test_text_he_editable_in_admin(self):
+        review = make_review()
+        review.save()
+        self.client.force_login(self.root)
+        html = self.client.get(reverse("admin:reviews_review_change", args=[review.pk])).content.decode()
+        self.assertIn("תרגום לעברית", html)
+
+    def test_list_shows_translated_flag(self):
+        self.assertIn("translated", self.admin.list_display)
+        self.assertEqual(self.admin.translated(make_review(text_he="תרגום")), True)
+        self.assertEqual(self.admin.translated(make_review()), False)
+
+
+class ManagePanelTranslationTests(TestCase):
+    def setUp(self):
+        self.owner = get_user_model().objects.create_user("owner3", password="pw-owner3-Xk39", is_staff=True)
+        self.client.force_login(self.owner)
+
+    def test_panel_shows_translation_under_original(self):
+        make_review(text="Lovely apartment, very clean.", text_he="דירה מקסימה ונקייה", source=Review.Source.AIRBNB, external_id="5").save()
+        html = self.client.get(reverse("reviews:manage")).content.decode()
+        self.assertIn("Lovely apartment, very clean.", html)
+        self.assertIn("דירה מקסימה ונקייה", html)
+
+    def test_panel_without_translation_shows_only_original(self):
+        make_review().save()
+        html = self.client.get(reverse("reviews:manage")).content.decode()
+        self.assertNotIn("תרגום לעברית:", html)

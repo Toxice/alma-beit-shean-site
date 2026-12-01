@@ -31,9 +31,11 @@
 
   function card(review) {
     var article = el('article', 'review-card');
+    // Hebrew spelling of a foreign name (Dana -> דנה) when the API has one; the original name otherwise.
+    var name = typeof review.name_he === 'string' && review.name_he.trim() !== '' ? review.name_he : review.name;
     article.append(
-      el('span', 'review-initials', initials(review.name)),
-      el('h3', 'review-name', review.name),
+      el('span', 'review-initials', initials(name)),
+      el('h3', 'review-name', name),
       el('p', 'review-meta', stayLabel(review.stay_month, review.stay_year))
     );
     if (review.source === 'airbnb') article.append(el('span', 'review-source', 'מ-Airbnb'));

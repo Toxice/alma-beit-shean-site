@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from content.lang import pick_lang
 from reviews.forms import ReviewForm
 from reviews.models import Review
 
@@ -37,10 +38,11 @@ def reviews_api(request):
             "stay_month": r.stay_month,
             "stay_year": r.stay_year,
             "source": r.source,
+            "language": r.language,
         }
         for r in Review.objects.filter(is_approved=True)
     ]
-    response = JsonResponse({"reviews": reviews})
+    response = JsonResponse({"lang": pick_lang(request), "reviews": reviews})
     response["Access-Control-Allow-Origin"] = settings.SITE_ORIGIN
     # Browser re-checks on every load, so an approved review shows at once. Payload is tiny.
     response["Cache-Control"] = "no-cache"

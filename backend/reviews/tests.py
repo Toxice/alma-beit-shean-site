@@ -103,7 +103,7 @@ class ReviewsApiTests(TestCase):
 
     def test_payload_has_exact_keys_no_personal_data(self):
         review = self.client.get(reverse("reviews:api")).json()["reviews"][0]
-        self.assertEqual(set(review), {"name", "text", "stay_month", "stay_year", "source"})
+        self.assertEqual(set(review), {"name", "text", "stay_month", "stay_year", "source", "language"})
 
     def test_payload_includes_source(self):
         make_review(text="מאירבנבי עם מקור", is_approved=True, source=Review.Source.AIRBNB, external_id="42").save()
@@ -457,10 +457,10 @@ class ImportAirbnbReviewsTests(TestCase):
         call_command("import_airbnb_reviews", stdout=out, stderr=StringIO())
         return out.getvalue(), urlopen
 
-    def test_imports_new_reviews_published_with_airbnb_source(self):
+    def test_imports_new_reviews_pending_with_airbnb_source(self):
         out, _ = self.run_import(sample_items())
         self.assertEqual(Review.objects.count(), 3)
-        self.assertTrue(all(r.is_approved and r.source == Review.Source.AIRBNB for r in Review.objects.all()))
+        self.assertTrue(all(not r.is_approved and r.source == Review.Source.AIRBNB for r in Review.objects.all()))
         dana = Review.objects.get(external_id="1100000000000000001")
         self.assertEqual((dana.author_name, dana.stay_month, dana.stay_year), ("Dana", 8, 2026))
         self.assertIn("fetched 3, created 3, skipped 0", out)
@@ -475,11 +475,11 @@ class ImportAirbnbReviewsTests(TestCase):
         self.assertEqual(Review.objects.count(), 3)
         self.assertIn("created 0, skipped 3", out)
 
-    def test_hidden_review_stays_hidden_after_reimport(self):
+    def test_approved_review_stays_approved_after_reimport(self):
         self.run_import(sample_items())
-        Review.objects.filter(external_id="1100000000000000001").update(is_approved=False)
+        Review.objects.filter(external_id="1100000000000000001").update(is_approved=True)
         self.run_import(sample_items())
-        self.assertFalse(Review.objects.get(external_id="1100000000000000001").is_approved)
+        self.assertTrue(Review.objects.get(external_id="1100000000000000001").is_approved)
 
     def test_long_text_cut_to_1000_with_ellipsis(self):
         item = dict(sample_items()[0], text="א" * 1500)
@@ -670,3 +670,52 @@ class MigrationBackfillTests(TestCase):
         backfill(apps, None)
         self.assertEqual(Review.objects.get(pk=he.pk).language, "he")
         self.assertEqual(Review.objects.get(pk=ru.pk).language, "ru")
+
+
+class ReviewsApiLangTests(TestCase):
+    def setUp(self):
+        make_review(text="Отличное место, всё чисто", is_approved=True).save()
+
+    def get(self, query=""):
+        return self.client.get(reverse("reviews:api") + query).json()
+
+    def test_each_review_has_exact_keys(self):
+        for review in self.get()["reviews"]:
+            self.assertEqual(set(review), {"name", "stay_month", "stay_year", "text", "source", "language"})
+
+    def test_response_includes_lang(self):
+        self.assertEqual(self.get()["lang"], "he")
+        self.assertEqual(self.get("?lang=en")["lang"], "en")
+        self.assertEqual(self.get("?lang=fr")["lang"], "he")
+
+    def test_text_is_original_for_every_lang(self):
+        he, en = self.get("?lang=he")["reviews"][0], self.get("?lang=en")["reviews"][0]
+        self.assertEqual(he["text"], en["text"])
+        self.assertEqual((he["text"], he["language"]), ("Отличное место, всё чисто", "ru"))
+
+
+@mock.patch.dict(
+    os.environ, {"APIFY_TOKEN": "test-token", "AIRBNB_LISTING_URL": "https://www.airbnb.com/rooms/1771157482793114563"}
+)
+class ImportKeepsOriginalTests(TestCase):
+    def test_russian_item_saved_original_with_language_and_pending(self):
+        item = dict(sample_items()[0], text="Отличное место, всё чисто")
+        fake, urlopen = apify_returns([item])
+        self.addCleanup(fake.stop)
+        call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())
+        review = Review.objects.get()
+        self.assertEqual((review.text, review.language, review.is_approved), ("Отличное место, всё чисто", "ru", False))
+        self.assertEqual(urlopen.call_count, 1)  # only the Airbnb fetch, no translation call
+        self.assertIn("api.apify.com", urlopen.call_args.args[0].full_url)
+
+
+class ReviewAdminLanguageTests(TestCase):
+    def setUp(self):
+        from django.contrib.admin.sites import site
+
+        self.admin = site._registry[Review]
+
+    def test_language_editable_and_listed_and_filterable(self):
+        self.assertNotIn("language", self.admin.readonly_fields)
+        self.assertIn("language", self.admin.list_display)
+        self.assertIn("language", self.admin.list_filter)

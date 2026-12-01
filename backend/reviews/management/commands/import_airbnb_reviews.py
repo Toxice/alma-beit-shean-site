@@ -71,7 +71,7 @@ def to_fields(item):
         "stay_year": created.year,
         "source": Review.Source.AIRBNB,
         "external_id": str(review_id),
-        "is_approved": True,
+        "is_approved": False,  # imports wait for the owner to approve them in the panel
     }
 
 

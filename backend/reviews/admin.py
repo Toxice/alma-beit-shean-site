@@ -5,9 +5,9 @@ from reviews.models import Review
 
 @admin.register(Review)
 class ReviewAdmin(admin.ModelAdmin):
-    list_display = ("author_name", "short_text", "source", "stay_month", "stay_year", "created_at", "is_approved")
+    list_display = ("author_name", "short_text", "source", "language", "stay_month", "stay_year", "created_at", "is_approved")
     list_editable = ("is_approved",)
-    list_filter = ("is_approved", "source")
+    list_filter = ("is_approved", "source", "language")
     search_fields = ("author_name", "text")
     readonly_fields = ("created_at", "source", "external_id")
 

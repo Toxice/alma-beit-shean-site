@@ -14,6 +14,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='review',
             name='text_he',
-            field=models.TextField(blank=True, default='', max_length=1000, validators=[django.core.validators.MaxLengthValidator(1000)], verbose_name='תרגום לעברית'),
+            field=models.TextField(blank=True, db_default='', default='', max_length=1000, validators=[django.core.validators.MaxLengthValidator(1000)], verbose_name='תרגום לעברית'),
         ),
     ]

@@ -26,6 +26,12 @@ def needs_translation(text: str) -> bool:
     return detect_language(text) not in ("he", "")
 
 
+def _looks_hebrew(text: str) -> bool:
+    """Translations keep names and brands in Latin letters, so a quarter of Hebrew letters is enough."""
+    letters = [c for c in text if c.isalpha()]
+    return bool(letters) and sum("֐" <= c <= "׿" for c in letters) / len(letters) >= 0.25
+
+
 def clip_text(text: str, limit: int = MAX_TEXT) -> str:
     """Cut `text` to `limit` characters, ending with an ellipsis when it was cut."""
     return text if len(text) <= limit else text[: limit - 1] + "…"
@@ -50,6 +56,6 @@ def translate_to_hebrew(text: str) -> str:
     translated = "".join(block.text for block in response.content if block.type == "text").strip()
     if not translated:
         raise UntranslatableError("Claude returned an empty translation")
-    if detect_language(translated) != "he":
+    if not _looks_hebrew(translated):
         raise UntranslatableError("Claude's translation is not Hebrew")
     return translated

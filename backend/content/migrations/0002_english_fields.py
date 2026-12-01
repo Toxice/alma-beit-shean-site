@@ -14,21 +14,21 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='faqitem',
             name='answer_en',
-            field=models.TextField(blank=True, default='', max_length=1000, validators=[django.core.validators.MaxLengthValidator(1000)], verbose_name='תשובה באנגלית'),
+            field=models.TextField(blank=True, db_default='', default='', max_length=1000, validators=[django.core.validators.MaxLengthValidator(1000)], verbose_name='תשובה באנגלית'),
         ),
         migrations.AddField(
             model_name='faqitem',
             name='question_en',
-            field=models.CharField(blank=True, default='', max_length=200, verbose_name='שאלה באנגלית'),
+            field=models.CharField(blank=True, db_default='', default='', max_length=200, verbose_name='שאלה באנגלית'),
         ),
         migrations.AddField(
             model_name='galleryphoto',
             name='alt_text_en',
-            field=models.CharField(blank=True, default='', max_length=150, verbose_name='תיאור התמונה באנגלית'),
+            field=models.CharField(blank=True, db_default='', default='', max_length=150, verbose_name='תיאור התמונה באנגלית'),
         ),
         migrations.AddField(
             model_name='gallerytab',
             name='title_en',
-            field=models.CharField(blank=True, default='', max_length=60, verbose_name='כותרת באנגלית'),
+            field=models.CharField(blank=True, db_default='', default='', max_length=60, verbose_name='כותרת באנגלית'),
         ),
     ]

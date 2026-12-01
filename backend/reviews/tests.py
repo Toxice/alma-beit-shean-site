@@ -742,6 +742,21 @@ class ReviewAdminLanguageTests(TestCase):
         self.assertIn("language", self.admin.list_filter)
 
 
+class NewFieldsHaveDbDefaultTests(TestCase):
+    """Old code (deploy window, rollback) inserts rows without the new columns; Postgres needs a DB-side default."""
+
+    def test_new_blank_fields_have_db_default(self):
+        from content.models import FaqItem, GalleryPhoto, GalleryTab
+
+        fields = [
+            Review._meta.get_field("language"), Review._meta.get_field("text_he"),
+            GalleryTab._meta.get_field("title_en"), GalleryPhoto._meta.get_field("alt_text_en"),
+            FaqItem._meta.get_field("question_en"), FaqItem._meta.get_field("answer_en"),
+        ]
+        for field in fields:
+            self.assertEqual(field.db_default, "", field.name)
+
+
 class ReviewTextHeTests(TestCase):
     def test_text_he_defaults_blank(self):
         review = make_review()
@@ -871,7 +886,7 @@ class ImportTranslationTests(TestCase):
     def test_missing_key_behaves_like_translation_error(self):
         fake, _ = apify_returns([self.russian_item(), sample_items()[1]])
         self.addCleanup(fake.stop)
-        env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+        env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
         with mock.patch.dict(os.environ, env, clear=True):
             with self.assertRaises(CommandError):
                 call_command("import_airbnb_reviews", stdout=StringIO(), stderr=StringIO())

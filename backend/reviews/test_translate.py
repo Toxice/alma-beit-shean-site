@@ -110,6 +110,10 @@ class TranslateToHebrewTests(SimpleTestCase):
         with self.assertRaises(TranslationError):
             translate_to_hebrew("Hello")
 
+    def test_translation_with_many_names_and_brands_is_accepted(self):
+        self.create.return_value = reply("נקי מאוד, Netflix, Wi-Fi, AC. תודה Johnny!")
+        self.assertIn("נקי מאוד", translate_to_hebrew("Very clean, Netflix, Wi-Fi, AC. Thanks Johnny!"))
+
 
 class ClipTextTests(SimpleTestCase):
     def test_short_text_unchanged(self):

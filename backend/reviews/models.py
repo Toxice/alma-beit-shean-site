@@ -43,11 +43,11 @@ class Review(models.Model):
     external_id = models.CharField("מזהה חיצוני", max_length=64, null=True, blank=True, unique=True)
 
     # he / en / ru / other; empty = unknown. Filled by save() when blank; the owner can correct it.
-    language = models.CharField("שפת ההמלצה", max_length=8, blank=True, default="")
+    language = models.CharField("שפת ההמלצה", max_length=8, blank=True, default="", db_default="")
 
     # Hebrew translation of a non-Hebrew review, filled by the import or translate_reviews; `text` stays the original.
     text_he = models.TextField(
-        "תרגום לעברית", max_length=1000, blank=True, default="", validators=[MaxLengthValidator(1000)]
+        "תרגום לעברית", max_length=1000, blank=True, default="", db_default="", validators=[MaxLengthValidator(1000)]
     )
 
     class Meta:

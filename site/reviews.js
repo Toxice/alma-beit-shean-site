@@ -1,6 +1,8 @@
 (function () {
   var section = document.getElementById('reviews');
   if (!section) return;
+  // English page: reviews are Hebrew only, so keep the section hidden (same as an API failure).
+  if (document.documentElement.lang === 'en') { section.hidden = true; return; }
 
   var local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var API = local ? 'http://localhost:8000' : 'https://api.alma-hosting.co.il';

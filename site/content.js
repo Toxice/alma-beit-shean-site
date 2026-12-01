@@ -2,6 +2,8 @@
   var gallery = document.querySelector('[data-content="gallery"]');
   var faq = document.querySelector('[data-content="faq"]');
   if (!gallery && !faq) return;
+  // English page keeps its static gallery and FAQ: the admin content is Hebrew only.
+  if (document.documentElement.lang === 'en') return;
 
   var local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var API = local ? 'http://localhost:8000' : 'https://api.alma-hosting.co.il';

@@ -1,35 +1,35 @@
 {
   "gallery": [
-    {"title": "פנים הבית", "photos": [
-      {"file": "living-room-1.jpg", "alt": "סלון"},
-      {"file": "living-room-2.jpg", "alt": "סלון, זווית נוספת"},
-      {"file": "dining-nook.jpg", "alt": "פינת אוכל פנימית"},
-      {"file": "kitchen.jpg", "alt": "מטבח מאובזר"}
+    {"title": "פנים הבית", "title_en": "Inside", "photos": [
+      {"file": "living-room-1.jpg", "alt": "סלון", "alt_en": "Living room"},
+      {"file": "living-room-2.jpg", "alt": "סלון, זווית נוספת", "alt_en": "Living room, another angle"},
+      {"file": "dining-nook.jpg", "alt": "פינת אוכל פנימית", "alt_en": "Indoor dining nook"},
+      {"file": "kitchen.jpg", "alt": "מטבח מאובזר", "alt_en": "Equipped kitchen"}
     ]},
-    {"title": "חדרי שינה", "photos": [
-      {"file": "bedroom-1.jpg", "alt": "חדר שינה זוגי"},
-      {"file": "bedroom-2.jpg", "alt": "חדר שינה זוגי, זווית נוספת"},
-      {"file": "bedroom-2-evening.jpg", "alt": "חדר שינה זוגי בתאורת ערב"},
-      {"file": "bedroom-twin.jpg", "alt": "חדר שינה עם שתי מיטות יחיד"}
+    {"title": "חדרי שינה", "title_en": "Bedrooms", "photos": [
+      {"file": "bedroom-1.jpg", "alt": "חדר שינה זוגי", "alt_en": "Double bedroom"},
+      {"file": "bedroom-2.jpg", "alt": "חדר שינה זוגי, זווית נוספת", "alt_en": "Double bedroom, another angle"},
+      {"file": "bedroom-2-evening.jpg", "alt": "חדר שינה זוגי בתאורת ערב", "alt_en": "Double bedroom in evening light"},
+      {"file": "bedroom-twin.jpg", "alt": "חדר שינה עם שתי מיטות יחיד", "alt_en": "Bedroom with two single beds"}
     ]},
-    {"title": "חדרי רחצה", "photos": [
-      {"file": "bathroom-1.jpg", "alt": "חדר רחצה עם כיור עומד ומראה זהב"},
-      {"file": "bathroom-2.jpg", "alt": "חדר רחצה עם מקלחת גשם"},
-      {"file": "bathroom-3.jpg", "alt": "חדר רחצה"},
-      {"file": "bathroom-4.jpg", "alt": "כיור וחדר רחצה מעוצב"}
+    {"title": "חדרי רחצה", "title_en": "Bathrooms", "photos": [
+      {"file": "bathroom-1.jpg", "alt": "חדר רחצה עם כיור עומד ומראה זהב", "alt_en": "Bathroom with a freestanding sink and a gold mirror"},
+      {"file": "bathroom-2.jpg", "alt": "חדר רחצה עם מקלחת גשם", "alt_en": "Bathroom with a rain shower"},
+      {"file": "bathroom-3.jpg", "alt": "חדר רחצה", "alt_en": "Bathroom"},
+      {"file": "bathroom-4.jpg", "alt": "כיור וחדר רחצה מעוצב", "alt_en": "Sink and bathroom"}
     ]},
-    {"title": "בחוץ", "photos": [
-      {"file": "terrace-dining.jpg", "alt": "פינת ישיבה משותפת בחצר, שולחן עץ ארוך"},
-      {"file": "balcony.jpg", "alt": "מרפסת פרטית עם נוף פתוח"},
-      {"file": "welcome-tray.jpg", "alt": "מגש קבלת פנים — פירות ויין"}
+    {"title": "בחוץ", "title_en": "Outside", "photos": [
+      {"file": "terrace-dining.jpg", "alt": "פינת ישיבה משותפת בחצר, שולחן עץ ארוך", "alt_en": "Shared seating area in the yard, a long wooden table"},
+      {"file": "balcony.jpg", "alt": "מרפסת פרטית עם נוף פתוח", "alt_en": "Private balcony with an open view"},
+      {"file": "welcome-tray.jpg", "alt": "מגש קבלת פנים — פירות ויין", "alt_en": "Welcome tray with fruit and wine"}
     ]}
   ],
   "faq": [
-    {"q": "כמה יחידות יש, ומה יש בכל אחת?", "a": "יש 4 יחידות אירוח זהות. בכל יחידה 2 חדרי שינה, סלון, מטבח מאובזר, חדר רחצה ומרפסת פרטית."},
-    {"q": "יש בריכה?", "a": "ביחידות עצמן אין בריכה, אך המקום קרוב לבריכות הטבעיות של גן השלושה (סחנה)."},
-    {"q": "איך מזמינים?", "a": "הכי פשוט בוואטסאפ בלחיצה אחת, או בטלפון למספר 050-653-3940 — נשמח לתאם ולענות על כל שאלה."},
-    {"q": "מה מדיניות הביטול?", "a": "ביטול הזמנה יתבצע בכפוף להוראות חוק הגנת הצרכן התשמ\"א-1981 (להלן: \"חוק הגנת הצרכן\") והתקנות שהותקנו מכוחו, לאחר שהמזמין אישר את ההזמנה:\n1. ביטול הזמנה עד 14 יום ממועד ביצוע ההזמנה: יחול חיוב של 5% מסך ההזמנה או 100 ₪, הנמוך מביניהם.\n2. לאחר 14 יום ממועד ביצוע ההזמנה: ביטול ההזמנה יגרור דמי ביטול בשיעור המקדמה ששולמה.\n3. ביטול הזמנה 7-14 יום לפני מועד האירוח: יחול חיוב של 50% מסך ההזמנה.\n4. ביטול הזמנה מ-7 ימים לפני מועד האירוח: יחול חיוב של 100% מסך ההזמנה.\n5. באם ההזמנה בוצעה פחות משבועיים לפני מועד האירוח - ביטול עד 12 שעות ממועד ביצוע ההזמנה. לאחר מכן יחולו דמי ביטול מלאים.\n6. בחופשות ובחגים: ביטול ההזמנה 14-30 יום לפני מועד האירוח, יגרור חיוב של 50% מסך ההזמנה. לאחר מכן יחול חיוב מלא."},
-    {"q": "איפה זה בדיוק?", "a": "בבית שאן, בלב עמק המעיינות — פרטי ההגעה המדויקים נשלחים לאחר התיאום."},
-    {"q": "האם יש בתי כנסת בקרבת המתחם?", "a": "סמוך למתחם במרחק הליכה, יש מספר בתי כנסת עם מניינים בכל ימות השנה."}
+    {"q": "כמה יחידות יש, ומה יש בכל אחת?", "a": "יש 4 יחידות אירוח זהות. בכל יחידה 2 חדרי שינה, סלון, מטבח מאובזר, חדר רחצה ומרפסת פרטית.", "q_en": "How many units are there, and what is in each one?", "a_en": "There are 4 identical guest units. Each unit has 2 bedrooms, a living room, an equipped kitchen, a bathroom and a private balcony."},
+    {"q": "יש בריכה?", "a": "ביחידות עצמן אין בריכה, אך המקום קרוב לבריכות הטבעיות של גן השלושה (סחנה).", "q_en": "Is there a pool?", "a_en": "There is no pool at the units, but the site is close to the natural pools of Gan HaShlosha (Sakhne)."},
+    {"q": "איך מזמינים?", "a": "הכי פשוט בוואטסאפ בלחיצה אחת, או בטלפון למספר 050-653-3940 — נשמח לתאם ולענות על כל שאלה.", "q_en": "How do I book?", "a_en": "The easiest way is WhatsApp, with one tap, or by phone at +972 50-653-3940. We are glad to agree the dates and answer any question."},
+    {"q": "מה מדיניות הביטול?", "a": "ביטול הזמנה יתבצע בכפוף להוראות חוק הגנת הצרכן התשמ\"א-1981 (להלן: \"חוק הגנת הצרכן\") והתקנות שהותקנו מכוחו, לאחר שהמזמין אישר את ההזמנה:\n1. ביטול הזמנה עד 14 יום ממועד ביצוע ההזמנה: יחול חיוב של 5% מסך ההזמנה או 100 ₪, הנמוך מביניהם.\n2. לאחר 14 יום ממועד ביצוע ההזמנה: ביטול ההזמנה יגרור דמי ביטול בשיעור המקדמה ששולמה.\n3. ביטול הזמנה 7-14 יום לפני מועד האירוח: יחול חיוב של 50% מסך ההזמנה.\n4. ביטול הזמנה מ-7 ימים לפני מועד האירוח: יחול חיוב של 100% מסך ההזמנה.\n5. באם ההזמנה בוצעה פחות משבועיים לפני מועד האירוח - ביטול עד 12 שעות ממועד ביצוע ההזמנה. לאחר מכן יחולו דמי ביטול מלאים.\n6. בחופשות ובחגים: ביטול ההזמנה 14-30 יום לפני מועד האירוח, יגרור חיוב של 50% מסך ההזמנה. לאחר מכן יחול חיוב מלא.", "q_en": "What is the cancellation policy?", "a_en": "Cancellation is subject to the Israeli Consumer Protection Law, 1981 (the \"Consumer Protection Law\") and its regulations, after the guest has confirmed the booking:\n1. Cancelling up to 14 days after the booking was made: a fee of 5% of the total booking or 100 NIS, whichever is lower.\n2. More than 14 days after the booking was made: the cancellation fee equals the deposit paid.\n3. Cancelling 7 to 14 days before the stay: a fee of 50% of the total booking.\n4. Cancelling fewer than 7 days before the stay: a fee of 100% of the total booking.\n5. If the booking was made less than two weeks before the stay: cancellation is allowed within 12 hours of booking. After that the full cancellation fee applies.\n6. On holidays and festivals: cancelling 14 to 30 days before the stay carries a fee of 50% of the total booking. After that the full amount is charged."},
+    {"q": "איפה זה בדיוק?", "a": "בבית שאן, בלב עמק המעיינות — פרטי ההגעה המדויקים נשלחים לאחר התיאום.", "q_en": "Where exactly is it?", "a_en": "In Beit She'an, in the heart of the Valley of the Springs. Exact directions are sent after we agree the dates."},
+    {"q": "האם יש בתי כנסת בקרבת המתחם?", "a": "סמוך למתחם במרחק הליכה, יש מספר בתי כנסת עם מניינים בכל ימות השנה.", "q_en": "Are there synagogues near the complex?", "a_en": "There are several synagogues within walking distance, with prayer services all year round."}
   ]
 }

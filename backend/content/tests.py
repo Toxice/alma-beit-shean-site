@@ -344,3 +344,134 @@ class EnglishFieldTests(TestCase):
         self.assertEqual(pick_lang(rf.get("/", {"lang": "en"})), "en")
         self.assertEqual(pick_lang(rf.get("/", {"lang": "fr"})), "he")
         self.assertEqual(pick_lang(rf.get("/")), "he")
+
+
+class ContentApiEnglishTests(TestCase):
+    def get_json(self, query="?lang=en"):
+        response = self.client.get(reverse("content:api") + query)
+        self.assertEqual(response.status_code, 200)
+        return json.loads(response.content)
+
+    def test_default_response_has_lang_he_and_old_shape(self):
+        make_photo(alt_text="חדר", tab=GalleryTab.objects.create(title="שינה", title_en="Bedrooms"))
+        FaqItem.objects.create(question="ש?", answer="ת", question_en="Q?", answer_en="A")
+        data = self.get_json("")
+        self.assertEqual(set(data), {"lang", "gallery", "faq"})
+        self.assertEqual(data["lang"], "he")
+        self.assertEqual(data["gallery"][0]["title"], "שינה")
+        self.assertEqual(data["gallery"][0]["photos"][0]["alt"], "חדר")
+        self.assertEqual(data["faq"], [{"q": "ש?", "a": "ת"}])
+
+    def test_en_returns_english_fields(self):
+        tab = GalleryTab.objects.create(title="שינה", title_en="Bedrooms")
+        make_photo(tab=tab, alt_text="מיטה", alt_text_en="Double bed")
+        FaqItem.objects.create(question="ש?", answer="ת", question_en="Is there a pool?", answer_en="No.")
+        data = self.get_json()
+        self.assertEqual(data["lang"], "en")
+        self.assertEqual(data["gallery"][0]["title"], "Bedrooms")
+        self.assertEqual(data["gallery"][0]["photos"][0]["alt"], "Double bed")
+        self.assertEqual(data["faq"], [{"q": "Is there a pool?", "a": "No."}])
+
+    def test_en_skips_tab_without_title_en(self):
+        make_photo(tab=GalleryTab.objects.create(title="שינה"), alt_text_en="Bed")
+        self.assertEqual(self.get_json()["gallery"], [])
+
+    def test_en_skips_faq_missing_question_or_answer(self):
+        FaqItem.objects.create(question="א?", answer="א", question_en="Q only")
+        FaqItem.objects.create(question="ב?", answer="ב", answer_en="A only")
+        FaqItem.objects.create(question="ג?", answer="ג", question_en="Both?", answer_en="Yes.")
+        self.assertEqual(self.get_json()["faq"], [{"q": "Both?", "a": "Yes."}])
+
+    def test_en_photo_alt_falls_back_to_english_tab_title_never_hebrew(self):
+        make_photo(tab=GalleryTab.objects.create(title="סלון", title_en="Living room"), alt_text="סלון מרווח")
+        data = self.get_json()
+        self.assertEqual(data["gallery"][0]["photos"][0]["alt"], "Living room")
+        self.assertNotIn("סלון", json.dumps(data, ensure_ascii=False))
+
+    def test_unknown_lang_is_hebrew(self):
+        FaqItem.objects.create(question="ש?", answer="ת", question_en="Q?", answer_en="A")
+        data = self.get_json("?lang=fr")
+        self.assertEqual((data["lang"], data["faq"]), ("he", [{"q": "ש?", "a": "ת"}]))
+
+    def test_en_text_returned_raw(self):
+        FaqItem.objects.create(question="ש?", answer="ת", question_en="<b>Q</b>?", answer_en="Line 1\nLine 2 <script>x</script>")
+        self.assertEqual(self.get_json()["faq"][0]["a"], "Line 1\nLine 2 <script>x</script>")
+
+    def test_query_count_is_three(self):
+        make_photo(tab=GalleryTab.objects.create(title="א", title_en="A"))
+        FaqItem.objects.create(question="ש?", answer="ת")
+        for query in ("?lang=en", ""):
+            with self.subTest(query=query), self.assertNumQueries(3):
+                self.client.get(reverse("content:api") + query)
+
+
+class ContentAdminEnglishTests(TestCase):
+    def setUp(self):
+        owner = get_user_model().objects.create_superuser("owner", "owner@example.com", "pw-123456")
+        self.client.force_login(owner)
+
+    def test_english_fields_editable_on_tab_photo_faq_pages(self):
+        photo = make_photo()
+        response = self.client.get(reverse("admin:content_gallerytab_change", args=[photo.tab.pk]))
+        self.assertContains(response, "כותרת באנגלית")
+        self.assertContains(response, "תיאור התמונה באנגלית")
+        response = self.client.get(reverse("admin:content_faqitem_add"))
+        self.assertContains(response, "שאלה באנגלית")
+        self.assertContains(response, "תשובה באנגלית")
+        self.assertContains(response, "English (מוצג בעמוד האנגלי)")
+
+    def test_list_shows_english_missing_flag(self):
+        GalleryTab.objects.create(title="חסרה")
+        GalleryTab.objects.create(title="שלמה", title_en="Ready")
+        url = reverse("admin:content_gallerytab_changelist")
+        self.assertContains(self.client.get(url), "אנגלית מוכנה")
+        response = self.client.get(url, {"english": "missing"})
+        self.assertContains(response, "חסרה")
+        self.assertNotContains(response, "שלמה")
+        faq_url = reverse("admin:content_faqitem_changelist")
+        FaqItem.objects.create(question="חסרה?", answer="ת")
+        FaqItem.objects.create(question="מלאה?", answer="ת", question_en="Q?", answer_en="A")
+        response = self.client.get(faq_url, {"english": "missing"})
+        self.assertContains(response, "חסרה?")
+        self.assertNotContains(response, "מלאה?")
+
+
+@override_settings(MEDIA_ROOT=TEMP_MEDIA)
+class SeedEnglishTests(TestCase):
+    def setUp(self):
+        call_command("seed_content", stdout=StringIO())
+        # seed_content now fills English too; blank it so seed_english has work to do.
+        GalleryTab.objects.update(title_en="")
+        GalleryPhoto.objects.update(alt_text_en="")
+        FaqItem.objects.update(question_en="", answer_en="")
+
+    def run_seed(self, *args):
+        out = StringIO()
+        call_command("seed_english", *args, stdout=out)
+        return out.getvalue()
+
+    def test_dry_run_changes_nothing(self):
+        out = self.run_seed()
+        self.assertIn("dry run", out)
+        self.assertFalse(GalleryTab.objects.exclude(title_en="").exists())
+        self.assertFalse(FaqItem.objects.exclude(answer_en="").exists())
+
+    def test_apply_fills_blank_fields_by_hebrew_match(self):
+        out = self.run_seed("--apply")
+        self.assertIn("unmatched 0", out)
+        self.assertEqual(GalleryTab.objects.get(title="חדרי שינה").title_en, "Bedrooms")
+        self.assertFalse(GalleryPhoto.objects.filter(alt_text_en="").exists())
+        self.assertFalse(FaqItem.objects.filter(question_en="").exists())
+        self.assertFalse(FaqItem.objects.filter(answer_en="").exists())
+
+    def test_never_overwrites_owner_english(self):
+        GalleryTab.objects.filter(title="חדרי שינה").update(title_en="Sleeping rooms")
+        self.run_seed("--apply")
+        self.assertEqual(GalleryTab.objects.get(title="חדרי שינה").title_en, "Sleeping rooms")
+
+    def test_reports_unmatched_rows(self):
+        FaqItem.objects.create(question="שאלה ישנה?", answer="תשובה ישנה")
+        out = self.run_seed("--apply")
+        self.assertIn("unmatched 1", out)
+        self.assertIn("שאלה ישנה?", out)
+        self.assertEqual(FaqItem.objects.get(question="שאלה ישנה?").question_en, "")

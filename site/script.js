@@ -191,3 +191,22 @@
 
   load();
 })();
+
+// Entrance for .t-stagger blocks (transitions.dev "texts reveal"): add .is-shown once, when scrolled into view.
+(function () {
+  var blocks = document.querySelectorAll('.t-stagger');
+  if (!blocks.length) return;
+  document.documentElement.classList.add('js-reveal');
+  if (!('IntersectionObserver' in window)) {
+    blocks.forEach(function (b) { b.classList.add('is-shown'); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('is-shown');
+      io.unobserve(e.target);
+    });
+  }, { threshold: 0.4 });
+  blocks.forEach(function (b) { io.observe(b); });
+})();

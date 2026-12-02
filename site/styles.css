@@ -221,6 +221,30 @@ main > section.wrap + section.wrap{border-top:1px solid var(--line);}
 .fighter-card h3{font-size:1.2rem;}
 @media (max-width:640px){ .fighter-card{width:72%;} }
 
+/* entrance: transitions.dev "texts reveal" (18). Rises, un-blurs and fades in once when scrolled into view.
+   Hidden only when JS runs (html.js-reveal), so the card is never lost without JS. */
+:root{
+  --stagger-dur:500ms;
+  --stagger-distance:12px;
+  --stagger-blur:3px;
+  --stagger-ease:cubic-bezier(0.22, 1, 0.36, 1);
+}
+.js-reveal .t-stagger-line{
+  display:block;
+  opacity:0;
+  transform:translateY(var(--stagger-distance));
+  filter:blur(var(--stagger-blur));
+  transition:
+    opacity   var(--stagger-dur) var(--stagger-ease),
+    transform var(--stagger-dur) var(--stagger-ease),
+    filter    var(--stagger-dur) var(--stagger-ease);
+  will-change:transform, opacity, filter;
+}
+.js-reveal .t-stagger.is-shown .t-stagger-line{opacity:1;transform:translateY(0);filter:blur(0);}
+@media (prefers-reduced-motion: reduce){
+  .t-stagger-line{transition:none !important;}
+}
+
 /* ---------- faq ---------- */
 .faq{max-width:760px;border-top:1px solid var(--line);}
 .faq-item{border-bottom:1px solid var(--line);padding-block:1.6rem;}

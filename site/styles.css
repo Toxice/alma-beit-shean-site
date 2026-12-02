@@ -82,6 +82,7 @@ main > section.wrap + section.wrap{border-top:1px solid var(--line);}
   font-size:.78rem;font-weight:500;
 }
 .hero-eyebrows{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.1rem;}
+.hero-eyebrows .hero-eyebrow{min-width:min(17.75rem,100%);text-align:center;} /* one pill, as wide as the two pills it replaced */
 .hero h1{
   color:#fff;
   font-size:clamp(2rem,5vw,3.5rem);
